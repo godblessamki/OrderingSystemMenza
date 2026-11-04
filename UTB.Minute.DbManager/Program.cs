@@ -90,7 +90,7 @@ static async Task SeedAsync(MinuteDbContext db)
     db.Meals.AddRange(meals);
     await db.SaveChangesAsync();
 
-    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    var today = DateOnly.FromDateTime(DateTime.Today);
     var menuItems = new List<MenuItem>();
     var rand = new Random(42);
 
@@ -98,21 +98,61 @@ static async Task SeedAsync(MinuteDbContext db)
     {
         var currentDate = today.AddDays(i);
 
-        // Pick 2-3 random meals for each day
-        var shuffledMeals = meals.OrderBy(x => rand.Next()).Take(rand.Next(2, 4)).ToList();
+        // Pick 3 random meals for each day
+        var shuffledMeals = meals.OrderBy(x => rand.Next()).Take(3).ToList();
 
-        foreach (var meal in shuffledMeals)
+        for (int mIndex = 0; mIndex < shuffledMeals.Count; mIndex++)
         {
+            var meal = shuffledMeals[mIndex];
+            // On today, let one meal be sold out (0 portions) to showcase real-time indicator
+            int portions = (i == 0 && mIndex == 2) ? 0 : rand.Next(8, 35);
+
             menuItems.Add(new MenuItem
             {
                 Id = Guid.NewGuid(),
                 Date = currentDate,
                 MealId = meal.Id,
-                AvailablePortions = rand.Next(5, 50)
+                AvailablePortions = portions
             });
         }
     }
 
     db.MenuItems.AddRange(menuItems);
     await db.SaveChangesAsync();
+
+    // Seed sample orders for kitchen queue
+    var todaysAvailableItems = menuItems.Where(m => m.Date == today && m.AvailablePortions > 0).ToList();
+    if (todaysAvailableItems.Count >= 2)
+    {
+        var orders = new List<Order>
+        {
+            new Order
+            {
+                Id = Guid.NewGuid(),
+                MenuItemId = todaysAvailableItems[0].Id,
+                StudentIdentifier = "Guest-a1b2c3",
+                Status = OrderStatus.Preparing,
+                CreatedAt = DateTime.UtcNow.AddMinutes(-12)
+            },
+            new Order
+            {
+                Id = Guid.NewGuid(),
+                MenuItemId = todaysAvailableItems[1].Id,
+                StudentIdentifier = "Guest-d4e5f6",
+                Status = OrderStatus.Preparing,
+                CreatedAt = DateTime.UtcNow.AddMinutes(-5)
+            },
+            new Order
+            {
+                Id = Guid.NewGuid(),
+                MenuItemId = todaysAvailableItems[0].Id,
+                StudentIdentifier = "Guest-789012",
+                Status = OrderStatus.Ready,
+                CreatedAt = DateTime.UtcNow.AddMinutes(-20)
+            }
+        };
+
+        db.Orders.AddRange(orders);
+        await db.SaveChangesAsync();
+    }
 }

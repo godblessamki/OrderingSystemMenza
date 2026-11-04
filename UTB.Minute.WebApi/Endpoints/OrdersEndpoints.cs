@@ -42,6 +42,7 @@ public static class OrdersEndpoints
     {
         var query = db.Orders
             .Include(o => o.MenuItem)
+            .ThenInclude(m => m.Meal)
             .Where(o => o.Status != UTB.Minute.Db.Entities.OrderStatus.Completed);
 
         // If not Cook or Admin, only show orders that match provided IDs
